@@ -1,0 +1,61 @@
+@base = http://localhost:3000/api/v1
+
+### 1. Create a client (expect 201, id "1")
+POST {{base}}/clients
+Content-Type: application/json
+
+{ "name": "Asha", "baseCurrency": "GBP" }
+
+### 2. Bad client: unsupported currency (expect 422 INVALID_CURRENCY)
+POST {{base}}/clients
+Content-Type: application/json
+
+{ "name": "Asha", "baseCurrency": "EUR" }
+
+### 3. Buy 10 AAPL (send it twice: the second call replays, no double buy)
+POST {{base}}/clients/1/transactions
+Content-Type: application/json
+Idempotency-Key: buy-aapl-1
+
+{ "symbol": "AAPL", "side": "BUY", "quantity": 10 }
+
+### 4. Same key, different body (expect 422 IDEMPOTENCY_KEY_REUSED)
+POST {{base}}/clients/1/transactions
+Content-Type: application/json
+Idempotency-Key: buy-aapl-1
+
+{ "symbol": "AAPL", "side": "BUY", "quantity": 99 }
+
+### 5. Buy 100 VOD
+POST {{base}}/clients/1/transactions
+Content-Type: application/json
+Idempotency-Key: buy-vod-1
+
+{ "symbol": "VOD", "side": "BUY", "quantity": 100 }
+
+### 6. Sell 4 AAPL (expect 201)
+POST {{base}}/clients/1/transactions
+Content-Type: application/json
+Idempotency-Key: sell-aapl-1
+
+{ "symbol": "AAPL", "side": "SELL", "quantity": 4 }
+
+### 7. Sell more than held (expect 422 INSUFFICIENT_HOLDING)
+POST {{base}}/clients/1/transactions
+Content-Type: application/json
+Idempotency-Key: sell-aapl-2
+
+{ "symbol": "AAPL", "side": "SELL", "quantity": 50 }
+
+### 8. Fractional quantity (expect 422 INVALID_QUANTITY)
+POST {{base}}/clients/1/transactions
+Content-Type: application/json
+Idempotency-Key: buy-frac-1
+
+{ "symbol": "AAPL", "side": "BUY", "quantity": 1.5 }
+
+### 9. Portfolio in GBP
+GET {{base}}/clients/1/portfolio?ccy=GBP
+
+### 10. Unknown client (expect 404 CLIENT_NOT_FOUND)
+GET {{base}}/clients/99/portfolio
